@@ -1,0 +1,7 @@
+fastapi==0.115.6
+uvicorn[standard]
+pandas
+joblib
+python-dotenv
+pydantic
+scikit-learn
