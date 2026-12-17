@@ -3,10 +3,10 @@
 ## Mesures (etapes 6 et 7)
 | Mesure                          | req/s | mediane | p95 |
 |---------------------------------|-------|---------|-----|
-| Modele charge une seule fois    | ? | ? | ? |
-| Modele recharge a chaque appel  | ? | ? | ? |
-| 1 processus, 20 clients         | ? | ? | ? |
-| 2 processus, 20 clients         | ? | ? | ? |
+| Modele charge une seule fois    | 14 | 61.0 ms | 81.9 ms |
+| Modele recharge a chaque appel  | 4 | 240.2 ms | 337.4 ms |
+| 1 processus, 20 clients         | 15 | 1356.9 ms | 1812.9 ms |
+| 2 processus, 20 clients         | 23 | 814.9 ms | 1412.5 ms |
 
 ## Securite (etapes 9 a 16)
 | Pratique | Attaque | Brouillon | Version securisee |
