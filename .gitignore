@@ -6,3 +6,14 @@ mlflow.db
 data/prepare/
 reports/confusion.png
 models/model.pkl
+.venv/
+**/.venv/
+**/.env
+*.sqlite3
+**/db.sqlite3
+**/__pycache__/
+**/node_modules/
+**/.expo/
+**/dist/
+**/.dart_tool/
+**/build/
