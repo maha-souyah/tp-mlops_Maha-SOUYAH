@@ -1,0 +1,37 @@
+artifact_path: file:C:/Users/Lenovo/MLOPS-MAHA-SOUYAH/tp-mlops/mlartifacts/4/models/m-d4e426fa33b941fd837d8b1c3c0e4128/artifacts
+flavors:
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.sklearn
+    model_path: model.skops
+    predict_fn: predict
+    python_version: 3.12.7
+  sklearn:
+    code: null
+    pickled_model: model.skops
+    serialization_format: skops
+    sklearn_version: 1.9.1
+    skops_trusted_types:
+    - sklearn.tree._tree.Tree
+is_signature_from_type_hint: false
+mlflow_version: 3.16.1
+model_id: m-d4e426fa33b941fd837d8b1c3c0e4128
+model_size_bytes: 6736097
+model_uuid: m-d4e426fa33b941fd837d8b1c3c0e4128
+prompts: null
+run_id: 7da9d091ff024332bcc03315df1268ab
+saved_input_example_info:
+  artifact_path: input_example.json
+  pandas_orient: split
+  serving_input_path: serving_input_example.json
+  type: dataframe
+signature:
+  inputs: '[{"type": "double", "name": "montant", "required": true}, {"type": "double",
+    "name": "anciennete", "required": true}, {"type": "double", "name": "freq_24h",
+    "required": true}, {"type": "double", "name": "nuit", "required": true}]'
+  outputs: '[{"type": "long", "required": true}]'
+  params: null
+type_hint_from_example: false
+utc_time_created: '2026-10-08 16:29:21.899478'

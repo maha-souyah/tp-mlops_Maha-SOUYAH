@@ -1,0 +1,24 @@
+artifact_path: file:C:/Users/Lenovo/MLOPS-MAHA-SOUYAH/tp-mlops/mlartifacts/2/models/m-a627886d8a18464e8a752078afe34633/artifacts
+flavors:
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.sklearn
+    model_path: model.skops
+    predict_fn: predict
+    python_version: 3.12.7
+  sklearn:
+    code: null
+    pickled_model: model.skops
+    serialization_format: skops
+    sklearn_version: 1.9.1
+    skops_trusted_types:
+    - sklearn.tree._tree.Tree
+mlflow_version: 3.16.1
+model_id: m-a627886d8a18464e8a752078afe34633
+model_size_bytes: 13067507
+model_uuid: m-a627886d8a18464e8a752078afe34633
+prompts: null
+run_id: a3dd59e38fd34b308fbc4ce8c04539d5
+utc_time_created: '2026-10-01 17:20:11.333594'

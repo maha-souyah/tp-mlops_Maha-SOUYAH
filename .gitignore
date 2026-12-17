@@ -1,19 +1,20 @@
+﻿# Environnement virtuel Python
 .venv/
+venv/
+env/
 __pycache__/
-*.pyc
-mlartifacts/
-mlflow.db
-data/prepare/
-reports/confusion.png
-models/model.pkl
-.venv/
-**/.venv/
-**/.env
-*.sqlite3
-**/db.sqlite3
-**/__pycache__/
-**/node_modules/
-**/.expo/
-**/dist/
-**/.dart_tool/
-**/build/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Secrets et variables d'environnement
+.env
+*.pem
+*.key
+*.crt
+
+# Caches et artéfacts lourds éventuels
+.pytest_cache/
+mlruns/
+.dvc/cache/
+*.tar
