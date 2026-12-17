@@ -1,0 +1,267 @@
+﻿COMPTE RENDU - REPONSES AUX QUESTIONS DES TP MLOPS
+================================================
+
+TP 1 - Decouvrir la boite a outils MLOps
+----------------------------------------
+1. Parametre vs Metrique :
+Un parametre est une valeur de configuration fixee avant l'entrainement (par exemple n_estimators=300, max_depth=12). Une metrique est une mesure calculee apres l'entrainement pour evaluer le modele (par exemple f1_test=0.8636).
+
+2. F1 proche, durees tres differentes :
+Je promeus le modele le plus rapide (ex: rf-300-12 a 0.8636 plutot que rf-500-16 a 0.8669 si l'ecart de temps est important), car un gain de 0.0033 ne justifie pas un temps de calcul et une latence nettement plus eleves en production.
+
+3. Interet de l'alias production :
+Il permet de separer le code qui appelle le modele du numero de version. Pour changer de modele ou revenir en arriere, on deplace juste l'alias dans MLflow sans modifier le code client.
+
+4. Contenu du .dvc et role de Git :
+Le fichier .dvc contient l'empreinte md5, la taille et le chemin du fichier de donnees. Git ne doit pas suivre les gros CSV car il garde l'historique complet de chaque version, ce qui alourdit tres vite le depot et ralentit le clonage.
+
+5. Infos supplementaires pour la reproductibilite :
+Le hash du commit Git, les versions exactes des bibliotheques (requirements.txt), la graine aleatoire (random_state) et la version des donnees via DVC.
+
+
+TP 2 - Pipeline MLOps simple
+----------------------------
+1. Ne jamais refaire le decoupage dans l'entrainement :
+Pour s'assurer que tous les modeles sont evalues exactement sur les memes donnees de test et eviter toute fuite de donnees entre train et test.
+
+2. Executions parente et enfants :
+Cela garde MLflow bien organise : le parent donne le resultat global du pipeline, et chaque enfant isole les logs et la duree de son etape pour voir rapidement ou ca bloque en cas d'erreur.
+
+3. Choix du seuil dans un vrai projet :
+On le fixe selon le besoin metier (cout d'une fraude ratee par rapport au cout d'une fausse alerte) ou en se basant sur le score du modele deja en production.
+
+4. params.yaml non versionne :
+On perd la tracabilite et la reproductibilite. Deux personnes peuvent obtenir des scores differents sans savoir quels parametres ont ete utilises.
+
+5. Etape la plus couteuse sur de vraies donnees :
+En general c'est l'entrainement (et parfois la preparation sur de tres gros volumes). Il faut donc du cache (DVC), eviter de tout relancer inutilement et prevoir assez de ressources (CPU/GPU).
+
+6. Effet de stratify=df['fraude'] (F1 de 0.8636 a 0.7849) :
+Le modele n'est pas devenu moins bon, c'est juste l'echantillon de test qui a change. La stratification modifie les lignes tirees dans les 25 % de test, ce qui montre qu'un score sur un seul decoupage a une certaine variance.
+
+
+TP 3 - Enregistrer modeles et artefacts dans MLflow
+---------------------------------------------------
+1. Elements du dossier model (en plus de model.pkl) :
+MLmodel (configuration et signature), conda.yaml / python_env.yaml (environnement d'execution) et requirements.txt (dependances Python).
+
+2. Version vs Alias :
+Une version est un numero fixe (1, 2, 3) cree a chaque enregistrement. Un alias (staging, production) est une etiquette qu'on peut deplacer d'une version a une autre sans casser le code qui appelle le modele.
+
+3. Expliquer une decision d'il y a 6 mois :
+La version du modele, les hyperparametres, les metriques (f1, precision, recall, roc_auc), les artefacts (confusion.png, importances.json), les tags (auteur, commit, donnees) et la signature.
+
+4. Tags commit Git et version des donnees :
+Ils relient directement une execution MLflow au code exact et aux donnees exactes qui l'ont produite, ce qui est essentiel pour auditer ou reentrainer a l'identique.
+
+5. Interet de la signature pour le TP 10 (API) :
+Elle definit le contrat d'entree/sortie (noms et types des colonnes). L'API peut rejeter directement une requete invalide au lieu de planter pendant la prediction.
+
+
+TP 4 - Versionner donnees et experimentations avec DVC
+------------------------------------------------------
+1. Taille du .git qui ne redescend pas :
+Git garde une copie de chaque fichier dans son historique de commits. Meme apres suppression dans le dossier, le gros fichier reste dans les anciens commits.
+
+2. Contenu du .dvc et emplacement reel des donnees :
+Le .dvc contient uniquement les metadonnees (md5, taille, chemin). Les vraies donnees sont dans le cache local (.dvc/cache) et sur le stockage distant (C:\dvcstore ou autre).
+
+3. git checkout v1 sans dvc checkout :
+Le code et le pointeur .dvc reviennent a la v1, mais le fichier transactions.csv sur le disque reste en v2. On se retrouve avec un decalage entre le code et les donnees.
+
+4. Modification de max_depth uniquement :
+L'etape preparer ne depend pas de max_depth dans dvc.yaml. Comme ses dependances n'ont pas change, DVC reutilise son cache et ne relance que entrainer et evaluer.
+
+5. DVC vs MLflow :
+DVC gere le versionnement des donnees/fichiers lourds, le cache et l'execution du pipeline. MLflow gere le suivi des experiences (metriques, parametres), le registre de modeles et les alias.
+
+
+TP 5 - AutoML et plateformes low-code (FLAML, Orange, KNIME)
+------------------------------------------------------------
+1. kNN dans Orange (CA = 0.904 vs F1 = 0.478 puis 0.780) :
+Avec seulement 11.4 % de fraudes, l'accuracy (CA) est trompeuse car predire "pas de fraude" donne deja 88.6 %. La normalisation met toutes les variables a la meme echelle pour eviter que montant ecrase nuit ou freq_24h dans les distances.
+
+2. Replicable training :
+Sans graine fixe, les resultats changent a chaque lancement, ce qui rend la comparaison difficile. Equivalents : Use static random seed dans KNIME, random_state=42 dans scikit-learn, seed=42 dans FLAML.
+
+3. 29 fraudes manquees vs 15 fausses alertes :
+Les fraudes manquees coutent plus cher a la banque (pertes financieres). Pour les reduire, on peut baisser le seuil de decision ou ponderer la classe minoritaire.
+
+4. Number to String dans KNIME :
+Les modeles de classification demandent une cible categorielle. Dans Orange, on change le Type en categorical et le Role en target. Sinon, KNIME bloque ou Orange fait une regression.
+
+5. AutoML de KNIME vs FLAML :
+Les deux testent plusieurs modeles et hyperparametres automatiquement. Le choix de la cible, de la metrique et l'analyse metier restent a notre charge. FLAML genere un log texte leger, KNIME offre une interface visuelle interactive.
+
+6. Versioning et limites en production :
+Les workflows (.ows, .knwf) peuvent aller dans Git, tandis que les modeles binaires (.pkcls) vont dans DVC ou MLflow. En production, Orange ne fournit pas d'API directement et KNIME gratuit n'a pas de serveur REST planifie.
+
+7. Interet du low-code :
+Le low-code reste tres utile pour prototyper vite, expliquer un pipeline visuellement et permettre a des profils non-developpeurs de travailler sur la donnee.
+
+
+TP 6 - Creer et deployer un modele via AutoML (H2O et FLAML)
+------------------------------------------------------------
+1. Stacked Ensemble et explicabilite :
+C'est un modele qui combine plusieurs modeles de base (GBM, XGBoost, GLM, etc.). C'est plus difficile a expliquer a un client car il faut remonter a travers plusieurs algorithmes differents.
+
+2. max_models, seed et exclusion de DeepLearning :
+Cela permet d'avoir des resultats reproductibles. Avec un temps fixe (max_runtime_secs), le nombre de modeles testes depend de la charge du PC a ce moment-la.
+
+3. Ecart de latence (H2O ~50x plus lent que FLAML) :
+MLflow doit envoyer une requete HTTP au serveur Java H2O qui fait tourner un StackedEnsemble, alors que LightGBM (FLAML) tourne directement en memoire Python. Pour du temps reel, FLAML est beaucoup plus adapte.
+
+4. Erreur Object ... not found :
+Elle montre que le modele H2O depend du serveur H2O en memoire RAM et n'est pas autonome dans MLflow. On la detecte avec un check /health ou un appel test regulier.
+
+5. Quel modele deployer en production ?
+FLAML (LightGBM) est un tres bon choix grace a sa petite taille (44 Ko), sa rapidite et l'absence de dependance Java/H2O, meme si la foret manuelle a un F1 legerement plus eleve (0.8669).
+
+6. Reconstruire le modele H2O dans 2 ans :
+Il faut garder le script h2o_automl.py, les donnees versionnees (DVC), le seed=42 et les versions exactes de H2O-3, Python et Java 17.
+
+
+TP 7 - Automatiser les workflows MLOps (Prefect et Node-RED)
+------------------------------------------------------------
+1. Roles respectifs :
+Prefect orchestre, planifie et surveille les scripts Python. Node-RED connecte les traitements a des evenements externes (bouton, timer, alerte) en low-code. La CI/CD (GitHub Actions) verifie le code a chaque push Git.
+
+2. Echec le lundi a 6h :
+On voit le statut Failed et les logs d'erreur dans l'interface Prefect. Node-RED peut recevoir un webhook ou verifier l'API pour envoyer une alerte (mail, Slack, etc.).
+
+3. Reessais sur le pipeline vs validation :
+Le pipeline peut echouer a cause d'un souci temporaire (reseau, fichier verrouille), donc reessayer est utile. La validation (F1 < 0.82) est une regle fixe : reessayer donnera le meme echec.
+
+4. Risques du bouton Node-RED :
+Clics repetes ou non autorises qui surchargent le serveur. On protege avec une authentification, une confirmation et une limite d'appels / verrou pour eviter deux runs en meme temps.
+
+5. Incident de la regle otherwise :
+En cas de panne serveur, l'erreur tombait dans otherwise et etait affichee comme transaction normale. Il faut toujours tester explicitement == 0 et == 1 et gerer les erreurs a part.
+
+6. Interface graphique vs fichier versionne :
+La GUI est pratique pour prototyper, mais l'export JSON (flows.json) rend les diffs Git peu lisibles et ne gere pas bien les secrets ni les conflits de fusion.
+
+7. Autres declencheurs de reentrainement :
+La derive des donnees (data drift), la baisse du F1 en production (concept drift) ou l'arrivee de nouvelles donnees labellisees.
+
+
+TP 8 - Appliquer des techniques XAI (SHAP, LIME, EBM, Fairlearn)
+----------------------------------------------------------------
+1. Phrase pour Mme Benali + contrefactuel :
+Votre paiement de 1 800 MAD a ete mis en attente car il a ete effectue la nuit et son montant est eleve par rapport a vos habitudes. Contrefactuel actionnable : le meme paiement en journee (proba 0.098) ou sous 530 MAD serait accepte. On ne propose pas de changer l'anciennete car ce n'est pas modifiable tout de suite.
+
+2. MDI vs Permutation sur nuit :
+MDI favorise les variables continues et sous-estime les variables binaires comme nuit. La permutation mesure l'impact reel sur le F1 sur le jeu de test.
+
+3. Stabilite de LIME :
+montant et nuit restent toujours positifs. En revanche, anciennete (avec 500 voisins) et freq_24h (avec 2000 voisins) changent parfois de signe. Il ne faut montrer au client que les facteurs stables.
+
+4. Fuite de donnees (etape 7) :
+statut_enquete sort largement en tete (0.754) alors qu'elle n'est connue qu'apres l'enquete. Un F1 qui saute d'un coup a 0.9323 doit tout de suite alerter.
+
+5. Logistique + log(montant) (0.8593) vs Foret (0.8636) :
+La regression logistique est interessante en banque car l'ecart de F1 est tres faible (0.0043) mais le modele est simple, rapide et directement interpretable.
+
+6. Equite (groupe B : 2x plus de fausses alertes) :
+Meme sans la colonne groupe, le modele se sert d'anciennete comme proxy (le groupe B est plus recent). La bonne metrique a suivre est l'ecart du taux de faux positifs.
+
+7. Comparaison Orange vs H2O :
+Il faut comparer les explications sur la meme echelle (probabilite ou log-cote) et regrouper les colonnes issues d'un meme encodage (ex: nuit=0 et nuit=1).
+
+8. Garde-fou 2 si la colonne s'appelle montant_verifie :
+Le garde-fou par nom serait contourne, mais le garde-fou 2 (part > 60 %) detecte quand meme la fuite si cette variable domine toutes les autres (~63.6 %).
+
+9. Reconstituer la decision dans 6 mois :
+Il faut garder la version du modele et des donnees (DVC), le commit Git, MODEL_CARD.md, les explications SHAP dans MLflow et le log de l'appel (id_requete, version, probabilite).
+
+
+TP 9 - Conteneuriser avec Docker et deployer sur Kubernetes
+-----------------------------------------------------------
+1. Image vs Conteneur :
+L'image (fraude-api:1.0) est le modele en lecture seule (code, dependances, modele). Le conteneur est une instance lancee a partir de cette image. Apres modification de api/main.py, il faut rebuild l'image et relancer un conteneur.
+
+2. == dans requirements.txt :
+Ca fige les versions exactes pour la reproductibilite. Sans version figee pour scikit-learn, recharger model.pkl peut planter ou donner des resultats differents.
+
+3. Cache Docker :
+Dans le bon ordre (requirements avant COPY . .), le rebuild prend 0.6 s grace au cache. Dans le mauvais ordre, modifier le code invalide le cache et reinstalle tout (50.3 s).
+
+4. RUN vs CMD, --host 0.0.0.0, EXPOSE 8000 :
+RUN s'execute au build, CMD au demarrage du conteneur. --host 0.0.0.0 permet d'accepter les requetes externes au conteneur. EXPOSE 8000 est juste indicatif, il faut -p 8000:8000 pour publier le port.
+
+5. Deployment, Service et etiquette :
+Le Deployment gere les pods (nombre, mises a jour, redemarrage). Le Service donne une adresse stable et repartit le trafic. Ils sont relies par le label app: fraude-api. Si le selector est faux, le Service ne trouve aucun pod.
+
+6. Pods 0/1 avant 1/1 et readinessProbe :
+Tant que /health ne repond pas 200 OK, le pod reste 0/1 et ne recoit pas de trafic. Sans readinessProbe, un pod en panne recevrait quand meme des requetes client.
+
+7. Mises a jour sans erreur et preStop :
+0 erreur pendant le rollout (538 requetes). preStop: sleep 5 laisse 5 secondes au pod pour finir ses requetes en cours avant de s'arreter.
+
+8. Avantages / mesures :
+- Coherence : meme proba 0.8899 en local, Docker et Kubernetes.
+- Portabilite : archive tar (219 Mo) rechargee avec le meme ID d'image (fce813d29ffc).
+- Evolutivite et resilience : passage de 2 a 4 pods, 0 erreur et recreation auto d'un pod supprime.
+
+
+TP 10 - Construire, deployer et securiser l'API REST
+----------------------------------------------------
+1. Flask (500) vs FastAPI (422) :
+FastAPI est plus clair pour le client : le code 422 montre que la requete est invalide et precise exactement quel champ pose probleme, alors que Flask renvoie une erreur serveur 500 en HTML.
+
+2. 404 vs 405 vs 422 :
+404 = l'URL n'existe pas. 405 = bonne URL mais mauvaise methode HTTP (GET au lieu de POST). 422 = bonne URL et methode, mais le JSON ne respecte pas le schema.
+
+3. Chargement unique vs rechargement (main_lent.py) :
+Les tests fonctionnels passent car ils verifient seulement le code HTTP et la valeur 0.8899. Il faut un test de charge/performance pour voir la chute de debit (21.5 ms vs 82.1 ms).
+
+4. Deux processus (--workers 2) et limite de debit :
+Le debit monte de 27 a 83 req/s, mais la limite de 60 req/min n'est plus exacte car le compteur est en memoire dans chaque worker (on peut donc monter a ~120 req/min).
+
+5. Cle aleatoire en HTTP :
+Non, meme une longue cle passe en clair sur le reseau en HTTP. Il faut obligatoirement la combiner avec HTTPS/TLS.
+
+6. Protection contre le brute-force sur les cles (401) :
+Limiter le debit par adresse IP (en plus de la cle) via un reverse proxy / passerelle API, ou bloquer temporairement une IP apres trop d'echecs 401.
+
+7. .env dans .gitignore et .dockerignore :
+Pour ne pas publier la cle API sur Git ni l'integrer dans l'image Docker. En production, on passe par un gestionnaire de secrets (Vault, Secrets Manager, Kubernetes Secrets).
+
+8. nuit = 7 avec un 200 OK :
+C'est pire qu'une erreur 500 : un 500 est visible tout de suite, alors qu'une reponse 200 sur une donnee absurde fausse les decisions metier sans alerte.
+
+9. Code de l'API vs Deploiement :
+- Code de l'API : verification de la cle (compare_digest), validation Pydantic (extra="forbid"), limite de debit, erreurs discretes (debug=False), logs sans secrets.
+- Deploiement : HTTPS/TLS, gestion des secrets hors image (.env / Vault), utilisateur non-root (USER app) dans Docker.
+
+TP 11 - Applications web et mobile (Flask, Django, Flutter / React Native)
+--------------------------------------------------------------------------
+1. Montant -5 dans Flask v1 et verification des donnees :
+Le modele calcule juste un score a partir de nombres, il ne connait pas les regles metier (un montant negatif n'a pas de sens). Maintenant on verifie les donnees dans Flask v2 (bornes avant prediction), dans Django (TransactionForm), dans l'API FastAPI (Pydantic avec bornes et extra="forbid"), et un premier controle cote mobile avant envoi.
+
+2. Flask (modele local) vs Django (appel API) a la livraison d'un nouveau modele :
+Avec Flask, chaque application qui embarque le modele doit etre mise a jour et redeployee avec le nouveau model.pkl. Avec Django qui appelle l'API, le modele est centralise : on met a jour l'API sans modifier le code du site Django.
+
+3. Roles des fichiers Django et base vs journal API :
+models.py definit la table Verification, forms.py definit le formulaire et ses bornes, views.py traite la requete, appelle l'API et enregistre en base, urls.py relie les chemins aux vues, et admin.py gere l'affichage dans l'admin. La base Django garde l'historique complet des saisies et resultats pour le suivi, alors que le journal de l'API garde l'id_requete, la version du modele, la probabilite et la duree sans donnees personnelles.
+
+4. CORS (ports 8081 et 8082) vs Django / telephone, et nouveau port 8090 :
+Le navigateur applique CORS quand une page web appelle une autre origine (port 8081 ou 8082 vers 8000). Django appelle l'API cote serveur et une app mobile native ne passe pas par les regles CORS du navigateur. Pour un port 8090, on ajoute http://localhost:8090 dans ORIGINES_WEB du .env et on redemarre l'API.
+
+5. localhost sur emulateur Android, 10.0.2.2 dans Chrome, kIsWeb et telephone reel :
+Sur l'emulateur Android, localhost designe l'emulateur lui-meme. 10.0.2.2 pointe vers le poste depuis l'emulateur Android et n'existe pas dans Chrome (d'ou l'echec/timeout). kIsWeb choisit automatiquement localhost dans le navigateur et 10.0.2.2 sinon. Sur un vrai telephone sur le meme wifi, on met l'adresse IPv4 du poste (http://192.168.x.y:8000).
+
+6. Tester la couche service avant l'ecran et cas 5 sans delai :
+Cela permet de verifier les appels, codes HTTP et messages d'erreur sans dependre de l'interface. Au cas 5 (serveur muet), sans delai d'attente, la requete attendrait indefiniment et bloquerait l'application.
+
+7. Quatre etats de l'ecran et bouton desactive pendant l'appel :
+Les quatre etats sont : formulaire, chargement, resultat et erreur. Desactiver le bouton pendant l'appel evite les doubles clics et les requetes envoyees en double.
+
+8. Passage d'Uvicorn au conteneur sans toucher aux applications :
+Les applications utilisent le meme contrat HTTP (POST /v1/predict, en-tete X-API-Key, meme format JSON) et la meme adresse/port (http://localhost:8000).
+
+9. Cle cle-app-mobile-tp11 : secret et application grand public :
+Elle ne reste secrete que cote serveur (ex. lue dans .env par Django). Dans une application mobile distribuee aux clients, une cle mise dans le code peut etre retrouvee. Pour une appli grand public, on utilise une authentification utilisateur / jetons ou un backend securise plutot qu'une cle statique partagee.
+
+10. HTTP en clair refuse par Android avant publication :
+Il faut exposer l'API en HTTPS/TLS avec un certificat valide, pointer l'application vers l'URL https:// et supprimer l'autorisation HTTP en clair (usesCleartextTraffic).
