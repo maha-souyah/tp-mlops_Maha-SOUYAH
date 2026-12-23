@@ -18,3 +18,5 @@ __pycache__/
 mlruns/
 .dvc/cache/
 *.tar
+
+.venv/
